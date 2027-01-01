@@ -1,12 +1,18 @@
 app-id: io.github.peazip.PeaZip
 runtime: org.kde.Platform
-runtime-version: '6.10'
+runtime-version: '6.12'
 sdk: org.kde.Sdk
+command: peazip
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.freepascal
-rename-icon: peazip
+add-extensions:
+  io.github.peazip.PeaZip.Addon.i386:
+    directory: Addon/i386
+    version: stable
+    autodelete: true
+    no-autodownload: false
 rename-desktop-file: peazip.desktop
-command: peazip
+rename-icon: peazip
 finish-args:
   - --socket=wayland
   - --socket=fallback-x11
@@ -22,23 +28,15 @@ cleanup:
   - /include
   - /lib/pkgconfig
   - /share/man
-
-add-extensions:
-  io.github.peazip.PeaZip.Addon.i386:
-    directory: Addon/i386
-    version: stable
-    autodelete: true
-    no-autodownload: false
 build-options:
   env:
     PEA_DIR: /app/peazip
-
 modules:
   - name: qt6pas
+    buildsystem: qmake
     config-opts:
       - -after
       - target.path=/app/lib
-    buildsystem: qmake
     sources:
       - type: shell
         commands:
@@ -84,17 +82,14 @@ modules:
           version-query: .tag_name
           url-query: .assets[] | select(.name=="peazip-" + $version + ".src.zip")
             | .browser_download_url
-
       - type: file
         path: io.github.peazip.PeaZip.appdata.xml
-
       - type: script
         dest-filename: install2dolphin.sh
         commands:
           - PEA_DIR=/app/peazip
           - cd $PEA_DIR/res/share/batch/freedesktop_integration/KDE-servicemenus/KDE5-dolphin
           - install -Dvm755 peazip*.desktop -t "${HOME}/.local/share/kio/servicemenus"
-
       - type: shell
         commands:
           - |
@@ -104,8 +99,6 @@ modules:
             sed -i  "s/Icon=peazip/Icon=$FLATPAK_ID/g"                               *.desktop
 
   - name: peazip-addition
-    cleanup:
-      - /share
     buildsystem: simple
     build-commands:
       - rm -rv $PEA_DIR/res/bin/*
@@ -123,10 +116,54 @@ modules:
       - ln -vs /usr/bin/zstdgrep    $FLATPAK_DEST/bin/zstdgrep
       - ln -vs /usr/bin/zstdless    $FLATPAK_DEST/bin/zstdless
       - ln -vs /usr/bin/zstdmt      $FLATPAK_DEST/bin/zstdmt
+    cleanup:
+      - /share
     modules:
-      - formats/7-zip.yml
-      - formats/brotli.yml
-      - formats/upx.yml
+      - name: 7-zip
+        buildsystem: simple
+        build-commands:
+          - |
+            for bundle in Alone2 SFXCon; do
+              pushd CPP/7zip/Bundles/${bundle}
+              make -j ${FLATPAK_BUILDER_N_JOBS} -f ../../cmpl_gcc.mak
+              popd
+            done
+          - install -Dm755 CPP/7zip/Bundles/Alone2/b/g/7zz   $FLATPAK_DEST/bin/7z
+        sources:
+          - type: git
+            url: https://github.com/ip7z/7zip.git
+            tag: '26.07'
+            commit: c1cca6e5e2f62b5db537c5ab7c2d918e6718cc9b
+            x-checker-data:
+              type: git
+              tag-pattern: ^([\d.]+)$
+          - type: patch
+            path: 7zip-fix.patch
+      - name: brotli
+        buildsystem: cmake
+        cleanup:
+          - '*.a'
+        sources:
+          - type: git
+            url: https://github.com/google/brotli.git
+            tag: v1.2.1
+            commit: db24a98aed38a16de78cc05ca15cdd8dc2a0d92d
+            x-checker-data:
+              type: git
+              tag-pattern: ^v([\d.]+)$
+      - name: upx
+        no-autogen: true
+        no-make-install: true
+        build-commands:
+          - install -Dm755 build/release/upx $FLATPAK_DEST/bin/upx
+        sources:
+          - type: git
+            url: https://github.com/upx/upx.git
+            tag: v5.3.1
+            commit: 19d7042e774bf70860c266a5770dc2f9b6729dac
+            x-checker-data:
+              type: git
+              tag-pattern: ^v([\d.]+)$
 
   - name: setup
     buildsystem: simple
