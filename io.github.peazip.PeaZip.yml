@@ -73,8 +73,8 @@ modules:
       - /share/lazarus
     sources:
       - type: archive
-        url: https://github.com/peazip/PeaZip/releases/download/11.5.0/peazip-11.5.0.src.zip
-        sha256: cfb5dbbfdcd6aa74fe0c10ea449fd7baf7485638713cafb10c25bf48a809f33d
+        url: https://github.com/peazip/PeaZip/releases/download/11.5.0/peazip-11.6.0.src.zip
+        sha256: ce6f12b5788cfebb877ba7d4321e525b9a8b24663241ea10fc2b39fc11e06454
         x-checker-data:
           type: json
           is-main-source: true
